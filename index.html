@@ -1,0 +1,915 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<meta name="theme-color" content="#0a0a0a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>VW Cluster Controller</title>
+<link rel="manifest" href="data:application/json,{&quot;name&quot;:&quot;VW Cluster&quot;,&quot;short_name&quot;:&quot;VW Cluster&quot;,&quot;display&quot;:&quot;standalone&quot;,&quot;background_color&quot;:&quot;#0a0a0a&quot;,&quot;theme_color&quot;:&quot;#0a0a0a&quot;}">
+<style>
+  :root {
+    --bg: #0a0a0a;
+    --surface: #141414;
+    --surface2: #1e1e1e;
+    --border: rgba(255,255,255,0.08);
+    --border2: rgba(255,255,255,0.15);
+    --text: #f0f0f0;
+    --muted: #888;
+    --accent: #e8b84b;
+    --accent-dim: rgba(232,184,75,0.15);
+    --red: #e05252;
+    --red-dim: rgba(224,82,82,0.15);
+    --green: #52c47a;
+    --green-dim: rgba(82,196,122,0.15);
+    --blue: #5297e0;
+    --blue-dim: rgba(82,151,224,0.15);
+    --orange: #e08a52;
+    --r: 10px;
+    --r-sm: 6px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    min-height: 100vh;
+    overscroll-behavior: none;
+  }
+
+  /* Header */
+  .header {
+    position: sticky; top: 0; z-index: 100;
+    background: var(--bg);
+    border-bottom: 1px solid var(--border);
+    padding: 12px 16px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .header-title {
+    font-size: 16px; font-weight: 600; letter-spacing: 0.5px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .logo-dot {
+    width: 8px; height: 8px; border-radius: 50%; background: var(--accent);
+  }
+
+  /* BT Button */
+  .bt-btn {
+    display: flex; align-items: center; gap: 6px;
+    padding: 7px 14px; border-radius: 20px; border: 1px solid var(--border2);
+    background: var(--surface); color: var(--text);
+    font-size: 13px; font-weight: 500; cursor: pointer;
+    transition: all 0.15s;
+  }
+  .bt-btn:active { transform: scale(0.96); }
+  .bt-btn.connected { border-color: var(--green); color: var(--green); background: var(--green-dim); }
+  .bt-dot {
+    width: 7px; height: 7px; border-radius: 50%; background: var(--muted);
+    transition: background 0.3s;
+  }
+  .bt-btn.connected .bt-dot { background: var(--green); }
+
+  /* Tabs */
+  .tabs {
+    display: flex; overflow-x: auto; gap: 4px;
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--border);
+    scrollbar-width: none;
+  }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab {
+    flex-shrink: 0; padding: 6px 14px; border-radius: 20px;
+    border: 1px solid var(--border); background: transparent;
+    color: var(--muted); font-size: 13px; font-weight: 500; cursor: pointer;
+    transition: all 0.15s;
+  }
+  .tab.active { border-color: var(--accent); color: var(--accent); background: var(--accent-dim); }
+  .tab:active { transform: scale(0.95); }
+
+  /* Content */
+  .content { padding: 16px; display: none; }
+  .content.active { display: block; }
+
+  /* Section */
+  .section { margin-bottom: 20px; }
+  .section-label {
+    font-size: 11px; font-weight: 600; letter-spacing: 1px; text-transform: uppercase;
+    color: var(--muted); margin-bottom: 10px; padding-left: 2px;
+  }
+
+  /* Card */
+  .card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--r); padding: 16px; margin-bottom: 10px;
+  }
+
+  /* Speedometer display */
+  .gauges-row {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px;
+  }
+  .gauge-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--r); padding: 14px 12px; text-align: center;
+  }
+  .gauge-val {
+    font-size: 36px; font-weight: 700; line-height: 1; color: var(--accent);
+    font-variant-numeric: tabular-nums;
+  }
+  .gauge-unit { font-size: 11px; color: var(--muted); margin-top: 4px; }
+  .gauge-label { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+  /* Slider row */
+  .slider-row {
+    display: flex; align-items: center; gap: 10px;
+    padding: 12px 0; border-bottom: 1px solid var(--border);
+  }
+  .slider-row:last-child { border-bottom: none; }
+  .slider-label { font-size: 13px; color: var(--muted); width: 34px; flex-shrink: 0; }
+  input[type=range] {
+    flex: 1; height: 4px; accent-color: var(--accent);
+    cursor: pointer; background: transparent;
+  }
+  .slider-val {
+    font-size: 13px; font-weight: 600; color: var(--text);
+    width: 52px; text-align: right; flex-shrink: 0; font-variant-numeric: tabular-nums;
+  }
+
+  /* Temp sliders */
+  .temp-track {
+    flex: 1; position: relative;
+  }
+  input[type=range].cold { accent-color: var(--blue); }
+  input[type=range].hot  { accent-color: var(--red); }
+
+  /* Toggle grid */
+  .toggle-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+  }
+  .toggle-btn {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 6px; padding: 14px 8px; border-radius: var(--r);
+    border: 1px solid var(--border); background: var(--surface);
+    color: var(--muted); font-size: 12px; font-weight: 500; cursor: pointer;
+    transition: all 0.15s; min-height: 72px;
+  }
+  .toggle-btn svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 1.8; }
+  .toggle-btn:active { transform: scale(0.95); }
+  .toggle-btn.on {
+    border-color: var(--accent); color: var(--accent); background: var(--accent-dim);
+  }
+  .toggle-btn.on.danger { border-color: var(--red); color: var(--red); background: var(--red-dim); }
+  .toggle-btn.on.info   { border-color: var(--blue); color: var(--blue); background: var(--blue-dim); }
+  .toggle-btn.on.safe   { border-color: var(--green); color: var(--green); background: var(--green-dim); }
+
+  /* Turn signals */
+  .ts-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  .ts-btn {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 6px; padding: 14px 6px; border-radius: var(--r);
+    border: 1px solid var(--border); background: var(--surface);
+    color: var(--muted); font-size: 11px; font-weight: 500; cursor: pointer;
+    transition: all 0.15s; min-height: 72px;
+  }
+  .ts-btn svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 1.8; }
+  .ts-btn.on { border-color: var(--orange); color: var(--orange); background: rgba(224,138,82,0.15); }
+  .ts-btn:active { transform: scale(0.95); }
+
+  /* State buttons (contact/pornit/oprit) */
+  .state-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+  .state-btn {
+    padding: 14px 8px; border-radius: var(--r);
+    border: 1px solid var(--border); background: var(--surface);
+    color: var(--muted); font-size: 12px; font-weight: 600; cursor: pointer;
+    text-align: center; transition: all 0.15s;
+  }
+  .state-btn:active { transform: scale(0.95); }
+  .state-btn.contact.active { border-color: var(--accent); color: var(--accent); background: var(--accent-dim); }
+  .state-btn.pornit.active  { border-color: var(--green); color: var(--green); background: var(--green-dim); }
+  .state-btn.oprit.active   { border-color: var(--red); color: var(--red); background: var(--red-dim); }
+
+  /* Fuel bar */
+  .fuel-bar-wrap {
+    background: var(--surface2); border-radius: 4px; height: 8px; overflow: hidden; flex: 1;
+  }
+  .fuel-bar-fill {
+    height: 100%; background: var(--green); border-radius: 4px;
+    transition: width 0.3s;
+  }
+  .fuel-bar-fill.low { background: var(--red); }
+  .fuel-bar-fill.mid { background: var(--orange); }
+
+  /* Backlight slider */
+  input[type=range].backlight { accent-color: #f0d070; }
+
+  /* Door selector */
+  .door-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .door-btn {
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+    padding: 12px 8px; border-radius: var(--r-sm);
+    border: 1px solid var(--border); background: var(--surface);
+    color: var(--muted); font-size: 12px; font-weight: 500; cursor: pointer; transition: all 0.15s;
+  }
+  .door-btn.on { border-color: var(--red); color: var(--red); background: var(--red-dim); }
+  .door-btn svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.8; }
+  .door-btn:active { transform: scale(0.95); }
+
+  /* Msg selector */
+  .msg-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .msg-btn {
+    padding: 10px 6px; border-radius: var(--r-sm);
+    border: 1px solid var(--border); background: var(--surface);
+    color: var(--muted); font-size: 11px; font-weight: 500; cursor: pointer; text-align: center;
+    transition: all 0.15s;
+  }
+  .msg-btn.on { border-color: var(--blue); color: var(--blue); background: var(--blue-dim); }
+  .msg-btn:active { transform: scale(0.95); }
+
+  /* Log */
+  .log-box {
+    background: #000; border: 1px solid var(--border); border-radius: var(--r);
+    padding: 12px; font-family: monospace; font-size: 11px; line-height: 1.6;
+    height: 280px; overflow-y: auto; color: #7ec8a0;
+  }
+  .log-line { margin-bottom: 2px; }
+  .log-line.err { color: var(--red); }
+  .log-line.sys { color: var(--muted); }
+  .log-line.send { color: var(--accent); }
+
+  /* Status bar */
+  .status-bar {
+    position: fixed; bottom: 0; left: 0; right: 0;
+    background: var(--surface); border-top: 1px solid var(--border);
+    padding: 10px 16px; display: flex; align-items: center; justify-content: space-between;
+    font-size: 12px; color: var(--muted);
+  }
+  .status-indicator { display: flex; align-items: center; gap: 6px; }
+
+  /* Bottom padding for status bar */
+  .bottom-pad { height: 52px; }
+
+  /* Send custom cmd */
+  .cmd-row { display: flex; gap: 8px; }
+  .cmd-input {
+    flex: 1; padding: 10px 14px; border-radius: var(--r-sm);
+    border: 1px solid var(--border); background: var(--surface2);
+    color: var(--text); font-size: 13px; font-family: monospace;
+  }
+  .cmd-input:focus { outline: none; border-color: var(--accent); }
+  .cmd-send {
+    padding: 10px 16px; border-radius: var(--r-sm);
+    border: 1px solid var(--accent); background: var(--accent-dim);
+    color: var(--accent); font-size: 13px; font-weight: 600; cursor: pointer;
+    transition: all 0.15s;
+  }
+  .cmd-send:active { transform: scale(0.95); }
+
+  /* Quick preset buttons */
+  .preset-row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .preset-btn {
+    padding: 8px 14px; border-radius: 20px;
+    border: 1px solid var(--border); background: var(--surface);
+    color: var(--muted); font-size: 12px; font-weight: 500; cursor: pointer;
+    transition: all 0.15s;
+  }
+  .preset-btn:active { transform: scale(0.95); background: var(--surface2); }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-title">
+    <div class="logo-dot"></div>
+    VW Cluster
+  </div>
+  <button class="bt-btn" id="btBtn" onclick="toggleBluetooth()">
+    <div class="bt-dot" id="btDot"></div>
+    <span id="btLabel">Conectează</span>
+  </button>
+</div>
+
+<div class="tabs">
+  <button class="tab active" onclick="switchTab('main')">Bord</button>
+  <button class="tab" onclick="switchTab('motor')">Motor</button>
+  <button class="tab" onclick="switchTab('indicatori')">Indicatori</button>
+  <button class="tab" onclick="switchTab('extras')">Extra</button>
+  <button class="tab" onclick="switchTab('log')">Log</button>
+</div>
+
+<!-- TAB: BORD -->
+<div class="content active" id="tab-main">
+
+  <div class="section">
+    <div class="section-label">Stare contact</div>
+    <div class="state-row">
+      <button class="state-btn contact" id="btn-contact" onclick="sendState('contact')">
+        🔑 Contact
+      </button>
+      <button class="state-btn pornit" id="btn-pornit" onclick="sendState('pornit')">
+        ▶ Pornit
+      </button>
+      <button class="state-btn oprit" id="btn-oprit" onclick="sendState('oprit')">
+        ■ Oprit
+      </button>
+    </div>
+  </div>
+
+  <div class="gauges-row">
+    <div class="gauge-card">
+      <div class="gauge-val" id="disp-spd">0</div>
+      <div class="gauge-unit">km/h</div>
+      <div class="gauge-label">Viteză</div>
+    </div>
+    <div class="gauge-card">
+      <div class="gauge-val" id="disp-rpm">500</div>
+      <div class="gauge-unit">RPM</div>
+      <div class="gauge-label">Turație</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="slider-row">
+      <div class="slider-label">km/h</div>
+      <input type="range" min="0" max="260" value="0" id="sl-spd"
+        oninput="updateSlider('spd', this.value)">
+      <div class="slider-val" id="lbl-spd">0</div>
+    </div>
+    <div class="slider-row">
+      <div class="slider-label">RPM</div>
+      <input type="range" min="0" max="8000" step="50" value="500" id="sl-rpm"
+        oninput="updateSlider('rpm', this.value)">
+      <div class="slider-val" id="lbl-rpm">500</div>
+    </div>
+    <div class="slider-row">
+      <div class="slider-label">Cons.</div>
+      <input type="range" min="0" max="30" step="0.5" value="0" id="sl-fc"
+        oninput="updateSlider('fc', this.value)">
+      <div class="slider-val" id="lbl-fc">0 L</div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-label">Semaforizare</div>
+    <div class="ts-row">
+      <button class="ts-btn" id="ts-left" onclick="setTS(1)">
+        <svg viewBox="0 0 24 24"><polyline points="19 12 5 12 12 5"/><polyline points="5 12 12 19"/></svg>
+        Stânga
+      </button>
+      <button class="ts-btn" id="ts-off" onclick="setTS(0)">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2" fill="currentColor"/></svg>
+        Oprit
+      </button>
+      <button class="ts-btn" id="ts-right" onclick="setTS(2)">
+        <svg viewBox="0 0 24 24"><polyline points="5 12 19 12 12 5"/><polyline points="19 12 12 19"/></svg>
+        Dreapta
+      </button>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-label">Preset-uri rapide</div>
+    <div class="preset-row">
+      <button class="preset-btn" onclick="sendPreset('idle')">Ralanti</button>
+      <button class="preset-btn" onclick="sendPreset('city')">Oraș</button>
+      <button class="preset-btn" onclick="sendPreset('highway')">Autostradă</button>
+      <button class="preset-btn" onclick="sendPreset('stop')">Stop</button>
+    </div>
+  </div>
+
+</div>
+
+<!-- TAB: MOTOR -->
+<div class="content" id="tab-motor">
+
+  <div class="section">
+    <div class="section-label">Temperaturi</div>
+    <div class="card">
+      <div class="slider-row">
+        <div class="slider-label">Răcire</div>
+        <input type="range" class="cold" min="-45" max="130" value="25" id="sl-ctp"
+          oninput="updateSlider('ctp', this.value)">
+        <div class="slider-val" id="lbl-ctp">25°C</div>
+      </div>
+      <div class="slider-row">
+        <div class="slider-label">Ulei</div>
+        <input type="range" class="hot" min="50" max="195" value="25" id="sl-otp"
+          oninput="updateSlider('otp', this.value)">
+        <div class="slider-val" id="lbl-otp">25°C</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-label">Carburant</div>
+    <div class="card">
+      <div class="slider-row">
+        <div class="slider-label" style="width:auto; margin-right:10px;">Nivel</div>
+        <div class="fuel-bar-wrap" id="fuel-bar-wrap">
+          <div class="fuel-bar-fill" id="fuel-bar" style="width:75%"></div>
+        </div>
+        <div class="slider-val" id="lbl-fuel">75%</div>
+      </div>
+      <div class="slider-row" style="border-top: 1px solid var(--border); padding-top:12px;">
+        <input type="range" min="0" max="100" value="75" id="sl-fuel"
+          oninput="updateSlider('fuel', this.value)" style="flex:1;">
+      </div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-label">Iluminare bord</div>
+    <div class="card">
+      <div class="slider-row">
+        <div class="slider-label">BL</div>
+        <input type="range" class="backlight" min="0" max="255" value="0" id="sl-bl"
+          oninput="updateSlider('bl', this.value)">
+        <div class="slider-val" id="lbl-bl">0</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- TAB: INDICATORI -->
+<div class="content" id="tab-indicatori">
+
+  <div class="section">
+    <div class="section-label">Lumini</div>
+    <div class="toggle-grid">
+      <button class="toggle-btn" id="tog-fog" onclick="toggleInd('fog')">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><line x1="2" y1="12" x2="8" y2="12"/><line x1="16" y1="12" x2="22" y2="12"/><line x1="4" y1="7" x2="9" y2="9"/><line x1="4" y1="17" x2="9" y2="15"/></svg>
+        Ceață
+      </button>
+      <button class="toggle-btn info" id="tog-hb" onclick="toggleInd('hb')">
+        <svg viewBox="0 0 24 24"><polyline points="6 12 10 12 8 7 16 12 8 17 10 12"/><line x1="19" y1="5" x2="19" y2="19"/><line x1="22" y1="8" x2="22" y2="16"/></svg>
+        Faza lungă
+      </button>
+      <button class="toggle-btn" id="tog-cc" onclick="toggleInd('cc')">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8 L12 12 L16 14"/></svg>
+        Cruise Ctl
+      </button>
+      <button class="toggle-btn danger" id="tog-bat" onclick="toggleInd('bat')">
+        <svg viewBox="0 0 24 24"><rect x="2" y="8" width="16" height="8" rx="1"/><path d="M22 11v2"/><line x1="6" y1="12" x2="10" y2="12"/><line x1="8" y1="10" x2="8" y2="14"/></svg>
+        Baterie
+      </button>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-label">Avertizări</div>
+    <div class="toggle-grid">
+      <button class="toggle-btn danger" id="tog-tp" onclick="toggleInd('tp')">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="19" r="3"/><path d="M12 16 L12 4"/><circle cx="8" cy="19" r="3"/><circle cx="16" cy="19" r="3"/><path d="M2 12 L22 12"/></svg>
+        Presiune pneuri
+      </button>
+      <button class="toggle-btn danger" id="tog-epc" onclick="toggleInd('epc')">
+        <svg viewBox="0 0 24 24"><polygon points="12 2 22 21 2 21"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        EPC
+      </button>
+      <button class="toggle-btn danger" id="tog-dpf" onclick="toggleInd('dpf')">
+        <svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><line x1="8" y1="8" x2="16" y2="8"/><line x1="8" y1="12" x2="16" y2="12"/><line x1="8" y1="16" x2="12" y2="16"/></svg>
+        DPF
+      </button>
+      <button class="toggle-btn safe" id="tog-sb" onclick="toggleInd('sb')">
+        <svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20A10 10 0 0 0 12 2z"/><path d="M12 6v6l4 2"/></svg>
+        Centură
+      </button>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-label">Uși deschise</div>
+    <div class="door-grid">
+      <button class="door-btn" id="door-fl" onclick="toggleDoor(0)">
+        <svg viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="14" rx="1"/></svg>
+        Față-Stânga
+      </button>
+      <button class="door-btn" id="door-fr" onclick="toggleDoor(1)">
+        <svg viewBox="0 0 24 24"><rect x="13" y="3" width="8" height="14" rx="1"/></svg>
+        Față-Dreapta
+      </button>
+      <button class="door-btn" id="door-rl" onclick="toggleDoor(2)">
+        <svg viewBox="0 0 24 24"><rect x="3" y="8" width="8" height="14" rx="1"/></svg>
+        Spate-Stânga
+      </button>
+      <button class="door-btn" id="door-rr" onclick="toggleDoor(3)">
+        <svg viewBox="0 0 24 24"><rect x="13" y="8" width="8" height="14" rx="1"/></svg>
+        Spate-Dreapta
+      </button>
+    </div>
+  </div>
+
+</div>
+
+<!-- TAB: EXTRA -->
+<div class="content" id="tab-extras">
+
+  <div class="section">
+    <div class="section-label">Mesaje display</div>
+    <div class="msg-grid" id="msg-grid">
+      <button class="msg-btn on" onclick="setMsg(0)" id="msg-0">0 - Nimic</button>
+      <button class="msg-btn" onclick="setMsg(1)" id="msg-1">1 - Service</button>
+      <button class="msg-btn" onclick="setMsg(2)" id="msg-2">2 - Ulei</button>
+      <button class="msg-btn" onclick="setMsg(3)" id="msg-3">3 - Frâne</button>
+      <button class="msg-btn" onclick="setMsg(4)" id="msg-4">4 - Airbag</button>
+      <button class="msg-btn" onclick="setMsg(5)" id="msg-5">5 - Suspensie</button>
+      <button class="msg-btn" onclick="setMsg(6)" id="msg-6">6 - Tracțiune</button>
+      <button class="msg-btn" onclick="setMsg(7)" id="msg-7">7 - Lumini</button>
+      <button class="msg-btn" onclick="setMsg(8)" id="msg-8">8 - Incarcare</button>
+      <button class="msg-btn" onclick="setMsg(9)" id="msg-9">9 - Pneuri</button>
+      <button class="msg-btn" onclick="setMsg(10)" id="msg-10">10 - Motor</button>
+      <button class="msg-btn" onclick="setMsg(11)" id="msg-11">11 - Combustibil</button>
+      <button class="msg-btn" onclick="setMsg(12)" id="msg-12">12 - Pornire</button>
+      <button class="msg-btn" onclick="setMsg(13)" id="msg-13">13 - Parcare</button>
+      <button class="msg-btn" onclick="setMsg(14)" id="msg-14">14 - Diferențial</button>
+      <button class="msg-btn" onclick="setMsg(15)" id="msg-15">15 - ADR</button>
+    </div>
+  </div>
+
+  <div class="section" style="margin-top:20px;">
+    <div class="section-label">Comandă manuală</div>
+    <div class="card">
+      <div class="cmd-row">
+        <input type="text" class="cmd-input" id="cmd-input" placeholder="ex: v=80;r=2000" autocapitalize="none" autocorrect="off" spellcheck="false">
+        <button class="cmd-send" onclick="sendManualCmd()">Trimite</button>
+      </div>
+      <div style="font-size:11px; color:var(--muted); margin-top:10px; line-height:1.7;">
+        v=viteză · r=RPM · c=consum · F=carburant · h=1/0 faza lungă · f=1/0 ceată · t=0/1/2 semnalizare · M=mesaj · BL=lumina bord
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- TAB: LOG -->
+<div class="content" id="tab-log">
+  <div class="section">
+    <div class="section-label">Comunicare Bluetooth</div>
+    <div class="log-box" id="log-box">
+      <div class="log-line sys">— Așteptând conexiune BT —</div>
+    </div>
+    <div style="display:flex; gap:8px; margin-top:10px;">
+      <button class="preset-btn" onclick="clearLog()">Șterge log</button>
+      <button class="preset-btn" onclick="sendRaw('ID')">ID versiune</button>
+    </div>
+  </div>
+</div>
+
+<div class="bottom-pad"></div>
+
+<div class="status-bar">
+  <div class="status-indicator">
+    <div id="status-dot" style="width:7px;height:7px;border-radius:50%;background:var(--muted);"></div>
+    <span id="status-text">Deconectat</span>
+  </div>
+  <span id="status-ts" style="font-size:11px;color:var(--muted);"></span>
+</div>
+
+<script>
+// ---- State ----
+let btDevice = null;
+let btChar = null;
+let btConnected = false;
+let currentState = null; // contact / pornit / oprit
+
+let state = {
+  spd: 0, rpm: 500, fc: 0,
+  ctp: 25, otp: 25, fuel: 75, bl: 0,
+  ts: 0,
+  fog: false, hb: false, cc: false, bat: false,
+  tp: false, epc: false, dpf: false, sb: false,
+  doors: [false, false, false, false],
+  msg: 0
+};
+
+// ---- Tabs ----
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach((t,i) => {
+    const names = ['main','motor','indicatori','extras','log'];
+    t.classList.toggle('active', names[i] === name);
+  });
+  document.querySelectorAll('.content').forEach(c => c.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+}
+
+// ---- Bluetooth ----
+async function toggleBluetooth() {
+  if (btConnected) {
+    disconnectBT();
+  } else {
+    await connectBT();
+  }
+}
+
+async function connectBT() {
+  if (!navigator.bluetooth) {
+    log('Web Bluetooth nu este suportat în acest browser!', 'err');
+    log('Folosește Chrome pe Android (nu Firefox/Safari).', 'sys');
+    return;
+  }
+  try {
+    log('Căutare dispozitiv BT...', 'sys');
+    btDevice = await navigator.bluetooth.requestDevice({
+      acceptAllDevices: true,
+      optionalServices: ['0000ffe0-0000-1000-8000-00805f9b34fb',
+                         '00001101-0000-1000-8000-00805f9b34fb',
+                         '6e400001-b5a3-f393-e0a9-e50e24dcca9e']
+    });
+
+    log('Dispozitiv găsit: ' + btDevice.name, 'sys');
+    btDevice.addEventListener('gattserverdisconnected', onDisconnected);
+
+    const server = await btDevice.gatt.connect();
+    log('GATT conectat', 'sys');
+
+    // Try common HC-05/06 services
+    const serviceUUIDs = [
+      '0000ffe0-0000-1000-8000-00805f9b34fb',
+      '6e400001-b5a3-f393-e0a9-e50e24dcca9e'
+    ];
+    const charUUIDs = [
+      '0000ffe1-0000-1000-8000-00805f9b34fb',
+      '6e400002-b5a3-f393-e0a9-e50e24dcca9e'
+    ];
+
+    let found = false;
+    for (let si = 0; si < serviceUUIDs.length; si++) {
+      try {
+        const service = await server.getPrimaryService(serviceUUIDs[si]);
+        const char = await service.getCharacteristic(charUUIDs[si]);
+        btChar = char;
+        found = true;
+        log('Caracteristică BT găsită ✓', 'sys');
+        break;
+      } catch(e) { /* try next */ }
+    }
+
+    if (!found) {
+      // Try getting any services
+      try {
+        const services = await server.getPrimaryServices();
+        log('Servicii găsite: ' + services.length, 'sys');
+        for (const svc of services) {
+          const chars = await svc.getCharacteristics();
+          for (const ch of chars) {
+            if (ch.properties.write || ch.properties.writeWithoutResponse) {
+              btChar = ch;
+              found = true;
+              log('Char: ' + ch.uuid.substring(0,8) + '...', 'sys');
+              break;
+            }
+          }
+          if (found) break;
+        }
+      } catch(e2) {
+        log('Nu s-au putut enumera serviciile: ' + e2.message, 'err');
+      }
+    }
+
+    if (found) {
+      setBTConnected(true);
+      log('Conectat la: ' + btDevice.name, 'sys');
+    } else {
+      log('Nu s-a găsit caracteristică de scriere. HC-05 trebuie asociat la nivel de sistem.', 'err');
+      setBTConnected(false);
+    }
+
+  } catch(e) {
+    log('Eroare: ' + e.message, 'err');
+    setBTConnected(false);
+  }
+}
+
+function disconnectBT() {
+  if (btDevice && btDevice.gatt.connected) {
+    btDevice.gatt.disconnect();
+  }
+  setBTConnected(false);
+  log('Deconectat manual', 'sys');
+}
+
+function onDisconnected() {
+  setBTConnected(false);
+  log('Dispozitiv deconectat', 'err');
+}
+
+function setBTConnected(val) {
+  btConnected = val;
+  const btn = document.getElementById('btBtn');
+  const dot = document.getElementById('btDot');
+  const lbl = document.getElementById('btLabel');
+  const sdot = document.getElementById('status-dot');
+  const stxt = document.getElementById('status-text');
+
+  if (val) {
+    btn.classList.add('connected');
+    lbl.textContent = btDevice ? btDevice.name.substring(0,12) : 'Conectat';
+    sdot.style.background = 'var(--green)';
+    stxt.textContent = 'Conectat BT';
+  } else {
+    btn.classList.remove('connected');
+    lbl.textContent = 'Conectează';
+    btChar = null;
+    sdot.style.background = 'var(--muted)';
+    stxt.textContent = 'Deconectat';
+  }
+}
+
+async function sendCmd(cmd) {
+  log(cmd, 'send');
+  if (!btConnected || !btChar) {
+    log('[Simulat - fără BT]', 'sys');
+    updateStatusTs();
+    return;
+  }
+  try {
+    const encoder = new TextEncoder();
+    const data = encoder.encode(cmd + '\r\n');
+    await btChar.writeValue(data);
+    updateStatusTs();
+  } catch(e) {
+    log('Eroare trimitere: ' + e.message, 'err');
+  }
+}
+
+function sendRaw(cmd) { sendCmd(cmd); }
+
+// ---- Commands ----
+function sendState(s) {
+  currentState = s;
+  ['contact','pornit','oprit'].forEach(x => {
+    document.getElementById('btn-' + x).classList.remove('active');
+  });
+  document.getElementById('btn-' + s).classList.add('active');
+  sendCmd(s);
+}
+
+function updateSlider(key, val) {
+  val = parseFloat(val);
+  state[key] = val;
+
+  switch(key) {
+    case 'spd':
+      document.getElementById('lbl-spd').textContent = val;
+      document.getElementById('disp-spd').textContent = val;
+      sendCmd('v=' + val);
+      break;
+    case 'rpm':
+      document.getElementById('lbl-rpm').textContent = val;
+      document.getElementById('disp-rpm').textContent = val;
+      sendCmd('r=' + val);
+      break;
+    case 'fc':
+      document.getElementById('lbl-fc').textContent = val + ' L';
+      sendCmd('c=' + val);
+      break;
+    case 'ctp':
+      document.getElementById('lbl-ctp').textContent = val + '°C';
+      sendCmd('Tc=' + val);
+      break;
+    case 'otp':
+      document.getElementById('lbl-otp').textContent = val + '°C';
+      sendCmd('To=' + val);
+      break;
+    case 'fuel':
+      document.getElementById('lbl-fuel').textContent = val + '%';
+      const bar = document.getElementById('fuel-bar');
+      bar.style.width = val + '%';
+      bar.className = 'fuel-bar-fill' + (val < 20 ? ' low' : val < 40 ? ' mid' : '');
+      sendCmd('F=' + val);
+      break;
+    case 'bl':
+      document.getElementById('lbl-bl').textContent = val;
+      sendCmd('BL=' + val);
+      break;
+  }
+}
+
+function setTS(val) {
+  state.ts = val;
+  document.getElementById('ts-left').classList.toggle('on', val === 1);
+  document.getElementById('ts-off').classList.toggle('on', val === 0);
+  document.getElementById('ts-right').classList.toggle('on', val === 2);
+  sendCmd('t=' + val);
+}
+
+const indMap = {
+  fog: {cmd: 'f', label: 'Ceată', cls: ''},
+  hb:  {cmd: 'h', label: 'Faza lungă', cls: 'info'},
+  cc:  {cmd: 'CC', label: 'Cruise Ctl', cls: ''},
+  bat: {cmd: 'BW', label: 'Baterie', cls: 'danger'},
+  tp:  {cmd: 'TP', label: 'Pneuri', cls: 'danger'},
+  epc: {cmd: 'EPC', label: 'EPC', cls: 'danger'},
+  dpf: {cmd: 'DPF', label: 'DPF', cls: 'danger'},
+  sb:  {cmd: 'b', label: 'Centură', cls: 'safe'},
+};
+
+function toggleInd(key) {
+  state[key] = !state[key];
+  const btn = document.getElementById('tog-' + key);
+  const m = indMap[key];
+  btn.classList.toggle('on', state[key]);
+  if (state[key] && m.cls) btn.classList.add(m.cls); else btn.classList.remove(m.cls);
+  sendCmd(m.cmd + '=' + (state[key] ? 1 : 0));
+}
+
+let doorBits = 0;
+function toggleDoor(bit) {
+  const btn = document.getElementById(['door-fl','door-fr','door-rl','door-rr'][bit]);
+  if (doorBits & (1 << bit)) {
+    doorBits &= ~(1 << bit);
+    btn.classList.remove('on');
+  } else {
+    doorBits |= (1 << bit);
+    btn.classList.add('on');
+  }
+  sendCmd('D=' + doorBits);
+}
+
+let activeMsg = 0;
+function setMsg(id) {
+  document.getElementById('msg-' + activeMsg).classList.remove('on');
+  activeMsg = id;
+  document.getElementById('msg-' + id).classList.add('on');
+  sendCmd('M=' + id);
+}
+
+function sendManualCmd() {
+  const inp = document.getElementById('cmd-input');
+  const val = inp.value.trim();
+  if (val) {
+    sendCmd(val);
+    inp.value = '';
+  }
+}
+
+function sendPreset(name) {
+  switch(name) {
+    case 'idle':
+      document.getElementById('sl-spd').value = 0;
+      document.getElementById('sl-rpm').value = 800;
+      updateSlider('spd', 0); updateSlider('rpm', 800); updateSlider('fc', 0.8);
+      document.getElementById('sl-fc').value = 0.8;
+      break;
+    case 'city':
+      document.getElementById('sl-spd').value = 50;
+      document.getElementById('sl-rpm').value = 2000;
+      updateSlider('spd', 50); updateSlider('rpm', 2000); updateSlider('fc', 8);
+      document.getElementById('sl-fc').value = 8;
+      break;
+    case 'highway':
+      document.getElementById('sl-spd').value = 130;
+      document.getElementById('sl-rpm').value = 3000;
+      updateSlider('spd', 130); updateSlider('rpm', 3000); updateSlider('fc', 7);
+      document.getElementById('sl-fc').value = 7;
+      break;
+    case 'stop':
+      document.getElementById('sl-spd').value = 0;
+      document.getElementById('sl-rpm').value = 0;
+      updateSlider('spd', 0); updateSlider('rpm', 0); updateSlider('fc', 0);
+      document.getElementById('sl-fc').value = 0;
+      break;
+  }
+}
+
+// ---- Log ----
+function log(msg, type='') {
+  const box = document.getElementById('log-box');
+  const d = document.createElement('div');
+  d.className = 'log-line ' + type;
+  const time = new Date().toLocaleTimeString('ro-RO', {hour12:false,hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  d.textContent = '[' + time + '] ' + msg;
+  box.appendChild(d);
+  box.scrollTop = box.scrollHeight;
+  if (box.children.length > 200) box.removeChild(box.firstChild);
+}
+
+function clearLog() {
+  const box = document.getElementById('log-box');
+  box.innerHTML = '<div class="log-line sys">— Log șters —</div>';
+}
+
+function updateStatusTs() {
+  const ts = new Date().toLocaleTimeString('ro-RO', {hour12:false});
+  document.getElementById('status-ts').textContent = 'Ultima cmd: ' + ts;
+}
+
+// Enter key on cmd input
+document.getElementById('cmd-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') sendManualCmd();
+});
+
+// Init TS button state
+document.getElementById('ts-off').classList.add('on');
+
+// Log initial hint
+setTimeout(() => {
+  log('Apasă "Conectează" pentru a te conecta la HC-05/HC-06', 'sys');
+  log('Dacă BT nu merge, asociază HC-05 din Setări Android mai întâi', 'sys');
+}, 500);
+</script>
+</body>
+</html>
